@@ -1279,6 +1279,8 @@ thead th{background:#0E6B58;color:#fff}tr.friday{font-weight:700}tr.white{backgr
 
 // Texte joint à une image partagée : l'image dit déjà tout, on ne garde que l'invitation et le lien
 const shortShareText = () => `📲 ${t(PLAY_PUBLIC ? 'shareShort' : 'shareShortSoon')}\n${PLAY_URL}`;
+// Carte « فاتح شهر » : l'invitation met en avant l'annonce du croissant (appli fermée)
+const cardShareText = spec => (spec.key === 'occMonth' && PLAY_PUBLIC ? `${t('shareHilal')}\n${PLAY_URL}` : shortShareText());
 
 // ================= Cartes à partager (Joumou'a, jours blancs, occasions, Imsakiya) =================
 const DAY_MS = 864e5;
@@ -2061,7 +2063,7 @@ async function shareCard(spec) {
     const cv = await buildGreetingCard(spec);
     const blob = await new Promise(res => cv.toBlob(res, 'image/png'));
     const file = blob && new File([blob], `SaLaTi-${spec.key}-${new Date(spec.noon).toISOString().slice(0, 10)}.png`, { type: 'image/png' });
-    if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'SaLaTi', text: shortShareText() });
+    if (file && navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'SaLaTi', text: cardShareText(spec) });
     else if (navigator.share) await navigator.share({ title: 'SaLaTi', text });
     else if (file) {
       const a = document.createElement('a'); a.href = URL.createObjectURL(file); a.download = file.name;
@@ -3130,7 +3132,7 @@ function sanitizeAdhans() {
   if (changed) save();
 }
 
-export const APP_VERSION = '2.35.4';
+export const APP_VERSION = '2.35.5';
 
 // Garde-fou largeur : aucune vue ne doit rester décalée sur le côté (Chrome peut faire défiler
 // horizontalement un conteneur même quand le débordement est masqué).
