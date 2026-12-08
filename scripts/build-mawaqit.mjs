@@ -80,6 +80,11 @@ const head = ({ title, desc, url, ld }) => `<!doctype html>
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:url" content="${url}">
 <meta property="og:image" content="${PAGES}icons/icon-512.png">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="ar_MA">
+<meta property="og:site_name" content="صلاتي SaLaTi">
+<meta name="twitter:card" content="summary">
+<meta name="robots" content="index,follow,max-snippet:-1,max-image-preview:large">
 <meta name="theme-color" content="#0B5B4B">
 <link rel="icon" href="${url === PAGES ? '' : '../'}icons/icon-192.png">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -121,15 +126,21 @@ for (const c of cities) {
   const aboutFr = `<p>${esc(c.fr)} se trouve à environ ${f.alt} m d’altitude. Direction de la Qibla : ${f.q}° depuis le nord (vers ${DIR_FR[f.qDir]}), à environ ${f.dist.toLocaleString('fr-FR')} km de la Kaaba.${refFr} Durée du jour aujourd’hui : ${durFr(f.day)} ; sur les ${c.days.length} prochains jours, le Fajr varie de ${hmm(f.fajrMin)} à ${hmm(f.fajrMax)} et le Maghrib de ${hmm(f.maghMin)} à ${hmm(f.maghMax)}.</p>`;
   const near = cities.filter(o => o !== c).map(o => [km(c, o), o]).sort((a, b) => a[0] - b[0]).slice(0, 8).map(([, o]) => o);
   const rows = c.days.map(([d, line]) => `<tr data-d="${d}"><th scope="row">${esc(rowAr(new Date(d + 'T12:00:00Z')))}</th>${line.split(' ').map(x => `<td>${hm(x)}</td>`).join('')}</tr>`).join('\n');
-  const ld = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
-    { '@type': 'ListItem', position: 1, name: 'مواقيت الصلاة في المغرب', item: PAGES },
-    { '@type': 'ListItem', position: 2, name: `مواقيت الصلاة في ${c.ar}`, item: url }] };
+  const ld = [
+    { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
+      { '@type': 'ListItem', position: 1, name: 'مواقيت الصلاة في المغرب', item: PAGES },
+      { '@type': 'ListItem', position: 2, name: `مواقيت الصلاة في ${c.ar}`, item: url }] },
+    { '@context': 'https://schema.org', '@type': 'WebPage', name: title, url, inLanguage: ['ar', 'fr'], dateModified: today,
+      about: { '@type': 'Place', name: c.ar, alternateName: c.fr, geo: { '@type': 'GeoCoordinates', latitude: c.lat, longitude: c.lng } },
+      isPartOf: { '@type': 'WebSite', name: 'صلاتي SaLaTi', url: PAGES } },
+    { '@context': 'https://schema.org', '@type': 'MobileApplication', name: 'صلاتي SaLaTi', operatingSystem: 'ANDROID', applicationCategory: 'LifestyleApplication',
+      url: PLAY_URL, inLanguage: 'ar', offers: { '@type': 'Offer', price: '0', priceCurrency: 'MAD' } }];
   const html = `${head({ title, desc, url, ld })}
 <body>
 <header><a class="brand" href="../"><img src="../icons/icon-192.png" alt="" width="36" height="36">صلاتي SaLaTi</a></header>
 <main>
 <nav class="crumbs"><a href="../">مواقيت الصلاة في المغرب</a> › ${esc(c.ar)}</nav>
-<h1>مواقيت الصلاة في ${esc(c.ar)}</h1>
+<h1>مواقيت الصلاة في ${esc(c.ar)} اليوم</h1>
 <p class="sub" lang="fr" dir="ltr">Horaires de prière à ${esc(c.fr)} – ministère des Habous</p>
 <section class="today" id="today" hidden>
   <p class="date" id="tDate"></p>
