@@ -1,47 +1,48 @@
 {
- "jours": 16700,
+ "jours": 21590,
  "mois": [
   "2026-09",
   "2026-10",
   "2026-11",
-  "2026-12"
+  "2026-12",
+  "2027-01"
  ],
  "prieres": {
   "Fajr": {
    "actuel_s": -45,
-   "identiques": 98.4,
+   "identiques": 98.5,
    "proposition_s": -45,
-   "identiques_proposition": 98.4
+   "identiques_proposition": 98.5
   },
   "Sunrise": {
    "actuel_s": -94,
-   "identiques": 97.7,
+   "identiques": 96.5,
    "proposition_s": -94,
-   "identiques_proposition": 97.7
+   "identiques_proposition": 96.5
   },
   "Dhuhr": {
    "actuel_s": 300,
-   "identiques": 99.3,
+   "identiques": 99.2,
    "proposition_s": 300,
-   "identiques_proposition": 99.3
+   "identiques_proposition": 99.2
   },
   "Asr": {
    "actuel_s": 0,
-   "identiques": 93.7,
-   "proposition_s": 0,
-   "identiques_proposition": 93.7
+   "identiques": 88.8,
+   "proposition_s": -5,
+   "identiques_proposition": 89.9
   },
   "Maghrib": {
    "actuel_s": 75,
-   "identiques": 94.9,
+   "identiques": 94.6,
    "proposition_s": 75,
-   "identiques_proposition": 94.9
+   "identiques_proposition": 94.6
   },
   "Isha": {
    "actuel_s": -15,
-   "identiques": 97.6,
+   "identiques": 97.8,
    "proposition_s": -15,
-   "identiques_proposition": 97.6
+   "identiques_proposition": 97.8
   }
  }
 }
