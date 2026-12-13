@@ -41,14 +41,18 @@ export const METHOD_BY_COUNTRY = {
   pt: 22,                                                         // Lisbonne
 };
 
+// Position : d'abord précise (GPS, 10 s) ; si elle échoue (intérieur, économie d'énergie, délai dépassé), on se rabat sur la
+// position réseau (Wi-Fi / antennes), bien suffisante pour trouver la ville. Un refus de permission n'est pas retenté.
 export function getGpsPosition() {
-  return new Promise((resolve, reject) => {
+  const ask = opts => new Promise((resolve, reject) => {
     if (!('geolocation' in navigator)) return reject(new Error('unsupported'));
     navigator.geolocation.getCurrentPosition(
       p => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, accuracy: Math.round(p.coords.accuracy) }),
-      err => reject(err),
-      { enableHighAccuracy: true, timeout: 20000, maximumAge: 5 * 60 * 1000 },
-    );
+      err => reject(err), opts);
+  });
+  return ask({ enableHighAccuracy: true, timeout: 10000, maximumAge: 5 * 60 * 1000 }).catch(err => {
+    if (err && err.code === 1) throw err;   // permission refusée
+    return ask({ enableHighAccuracy: false, timeout: 15000, maximumAge: 30 * 60 * 1000 });
   });
 }
 
