@@ -35,6 +35,12 @@ on:
         default: "customtabs"
         type: choice
         options: [customtabs, webview]
+      store:
+        description: "Boutique visée : play = Google Play ; appgallery = Huawei AppGallery (APK sans aucun service Google, repli webview forcé)"
+        required: true
+        default: "play"
+        type: choice
+        options: [play, appgallery]
       release_status:
         description: "État de la version sur Google Play (draft = brouillon à valider dans Play Console)"
         required: true
@@ -119,7 +125,7 @@ jobs:
             ],
             "generatorApp": "bubblewrap-cli",
             "webManifestUrl": "$SITE/manifest.json",
-            "fallbackType": "${{ inputs.fallback || 'customtabs' }}",
+            "fallbackType": "${{ inputs.store == 'appgallery' && 'webview' || inputs.fallback || 'customtabs' }}",
             "features": {},
             "alphaDependencies": { "enabled": false },
             "enableSiteSettingsShortcut": true,
@@ -135,6 +141,7 @@ jobs:
         timeout-minutes: 20
         working-directory: app
         env:
+          STORE: ${{ inputs.store }}
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
@@ -145,11 +152,23 @@ jobs:
           cp ../repo/android/java/io/github/webnour2026/salat/*.java $MOD/java/io/github/webnour2026/salat/
           cp ../repo/android/res/drawable/*.xml $MOD/res/drawable/
           python3 ../repo/android/patch_manifest.py app
-          # bibliothèque Google Play « avis dans l'appli » (ReviewActivity)
+          # bibliothèque Google Play « avis dans l'appli » (ReviewActivity) — Google Play seulement
           python3 - <<'PY'
-          import re
+          import os, re
           p = 'app/build.gradle'; s = open(p).read()
-          if 'com.google.android.play:review' not in s:
+          if os.environ.get('STORE') == 'appgallery':
+              # AppGallery : aucune bibliothèque Google ; ReviewActivity devient une coquille vide (l'avis n'est jamais proposé)
+              open('app/src/main/java/io/github/webnour2026/salat/ReviewActivity.java', 'w').write(
+                  'package io.github.webnour2026.salat;\n'
+                  'import android.app.Activity;\n'
+                  'import android.content.Context;\n'
+                  'import android.os.Bundle;\n'
+                  '/** Version AppGallery : pas d\'avis Google Play dans l\'appli. */\n'
+                  'public class ReviewActivity extends Activity {\n'
+                  '    static boolean due(Context ctx) { return false; }\n'
+                  '    @Override protected void onCreate(Bundle b) { super.onCreate(b); finish(); }\n'
+                  '}\n')
+          elif 'com.google.android.play:review' not in s:
               s = re.sub(r'(dependencies\s*\{)', r"\1\n    implementation 'com.google.android.play:review:2.0.1'", s, count=1)
               open(p, 'w').write(s)
           print([l.strip() for l in s.splitlines() if 'implementation' in l])
@@ -174,16 +193,27 @@ jobs:
           # empreinte de l'APK : doit correspondre à assetlinks.json
           "$ANDROID_HOME/build-tools/36.1.0/apksigner" verify --print-certs app-release-signed.apk | grep -i "SHA-256" || true
 
+      - name: AppGallery — vérifier l'absence de services Google dans l'APK
+        if: inputs.store == 'appgallery'
+        working-directory: app
+        run: |
+          mkdir -p chk && cd chk && unzip -q -o ../app-release-signed.apk 'classes*.dex' 'AndroidManifest.xml'
+          if grep -l -a -E "com/google/android/(gms|play)|com/google/firebase" classes*.dex; then
+            echo "::warning::Des classes Google sont encore présentes dans l'APK : vérifier qu'elles ne sont pas appelées au démarrage"
+          else
+            echo "OK : aucune classe Google (gms, play, firebase) dans l'APK AppGallery"
+          fi
+
       - name: Mettre l'APK et l'AAB à disposition
         uses: actions/upload-artifact@v4
         with:
-          name: SaLaTi-${{ inputs.version_name }}-code${{ inputs.version_code }}
+          name: SaLaTi-${{ inputs.store }}-${{ inputs.version_name }}-code${{ inputs.version_code }}
           path: |
             app/app-release-signed.apk
             app/app-release-bundle.aab
 
       - name: Vérifier l'accès à Google Play
-        if: inputs.play_track != 'none'
+        if: inputs.play_track != 'none' && inputs.store == 'play'
         env:
           PLAY_JSON: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
         run: |
@@ -191,7 +221,7 @@ jobs:
           echo "$PLAY_JSON" | python3 -c "import sys,json; d=json.load(sys.stdin); print('Compte de service :', d['client_email'])"
 
       - name: Envoyer sur Google Play
-        if: inputs.play_track != 'none'
+        if: inputs.play_track != 'none' && inputs.store == 'play'
         uses: r0adkll/upload-google-play@v1
         with:
           serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
