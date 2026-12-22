@@ -44,6 +44,7 @@ public class SyncActivity extends Activity {
                 AutoMonth.learnConfig(this, cfg);   // dernier début de mois officiel connu de la page
                 AlarmScheduler.scheduleNext(this);
                 Reminders.schedule(this);
+                HmsPush.sync(this, cfg.optString("lang", "ar"), cfg.optBoolean("hp", false));   // AppGallery : Huawei Push Kit (coquille vide sur Google Play)
                 MosqueMode.onConfig(this);       // Mode Mosquée désactivé / durée changée pendant un cycle
                 MosqueTile.update(this);
             }

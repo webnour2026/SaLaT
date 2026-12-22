@@ -7,6 +7,7 @@
 // Une annonce n'est envoyée qu'une fois (clé KV sent:<année>-<mois>) et seulement si le 1er du mois est dans 0–2 jours :
 // /check peut donc être appelé par n'importe qui sans risque.
 // Secret du Worker : FCM_SERVICE_ACCOUNT (clé JSON du compte de service Firebase), posé par le travail GitHub.
+// Facultatifs : HMS_APP_ID, HMS_APP_SECRET (Huawei Push Kit, appli AppGallery).
 import { annonce, annonceEtat } from './annonce.js';
 import { LANGS, lastAnnouncement, announcementText, relDay, testText } from './messages.js';
 
@@ -25,7 +26,8 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     if (req.method === 'GET' && url.pathname === '/') return json({ ok: true, service: 'salati-push' });
     if (req.method === 'GET' && url.pathname === '/status') {          // contrôle après déploiement : la clé Firebase est-elle valable ?
-      try { await accessToken(env); return json({ ok: true, projet: account(env).project_id }); } catch (e) { return json({ ok: false, error: String(e.message || e) }, 500); }
+      const hms = !hmsReady(env) ? 'non configuré' : await hmsToken(env).then(() => 'ok', e => String(e.message || e));
+      try { await accessToken(env); return json({ ok: true, projet: account(env).project_id, hms }); } catch (e) { return json({ ok: false, error: String(e.message || e), hms }, 500); }
     }
     if (req.method !== 'POST') return json({ error: 'méthode' }, 405);
     try {
@@ -59,8 +61,10 @@ async function check(env) {
   await env.KV.put(key, new Date().toISOString(), { expirationTtl: 120 * 86400 });   // avant l'envoi : un seul envoi même si deux relevés se croisent
   const out = {};
   for (const lang of LANGS) out[lang] = await send(env, { topic: `hilal-${lang}`, data: announcementText(a, lang, rel) }).catch(e => ({ error: String(e.message || e) }));
-  if (LANGS.every(l => out[l].error)) await env.KV.delete(key);                       // tout a échoué : on retentera au prochain relevé
-  return { status: 'envoyé', mois: `${a.y}-${a.m}`, vu: a.seen, rel, out };
+  const hms = {};                                                                    // appli AppGallery (Huawei sans Google) : Huawei Push Kit
+  if (hmsReady(env)) for (const lang of LANGS) hms[lang] = await sendHms(env, `hilal-${lang}`, announcementText(a, lang, rel)).catch(e => ({ error: String(e.message || e) }));
+  if (LANGS.every(l => out[l].error) && !LANGS.some(l => hms[l]?.ok)) await env.KV.delete(key);   // tout a échoué : on retentera au prochain relevé
+  return { status: 'envoyé', mois: `${a.y}-${a.m}`, vu: a.seen, rel, out, hms };
 }
 
 // ---------- Veille du soir d'annonce (10/11/2026 : GitHub a lancé la surveillance à 15 h 11 au lieu de 16 h 50,
@@ -138,4 +142,28 @@ async function accessToken(env) {
   if (!r.ok || !j.access_token) throw new Error(`OAuth ${r.status} ${j.error || ''}`);
   cached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
   return cached.token;
+}
+
+// ---------- Huawei Push Kit (appli AppGallery) — secrets HMS_APP_ID et HMS_APP_SECRET (AppGallery Connect → l'appli → Informations) ----------
+// L'annonce part en « message de notification » : HMS Core l'affiche lui-même, appli fermée.
+const hmsReady = env => !!(env.HMS_APP_ID && env.HMS_APP_SECRET);
+let hmsCached = { token: '', exp: 0 };
+async function hmsToken(env) {
+  if (hmsCached.token && Date.now() < hmsCached.exp - 60e3) return hmsCached.token;
+  const r = await fetch('https://oauth-login.cloud.huawei.com/oauth2/v3/token', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: `grant_type=client_credentials&client_id=${encodeURIComponent(env.HMS_APP_ID)}&client_secret=${encodeURIComponent(env.HMS_APP_SECRET)}` });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.access_token) throw new Error(`HMS OAuth ${r.status} ${j.error || j.error_description || ''}`.trim());
+  hmsCached = { token: j.access_token, exp: Date.now() + (j.expires_in || 3600) * 1000 };
+  return hmsCached.token;
+}
+async function sendHms(env, topic, { title, body, tag }) {
+  const message = { topic, android: { urgency: 'HIGH', ttl: '86400s', collapse_key: -1,
+    notification: { title, body, tag, importance: 'NORMAL', click_action: { type: 3 } } } };
+  const r = await fetch(`https://push-api.cloud.huawei.com/v1/${env.HMS_APP_ID}/messages:send`, {
+    method: 'POST', headers: { Authorization: `Bearer ${await hmsToken(env)}`, 'Content-Type': 'application/json; charset=UTF-8' },
+    body: JSON.stringify({ validate_only: false, message }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || j.code !== '80000000') throw new Error(`HMS ${r.status} ${j.code || ''} ${j.msg || ''}`.trim());
+  return { ok: true, id: j.requestId };
 }
