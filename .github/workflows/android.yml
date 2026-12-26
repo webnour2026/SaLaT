@@ -142,6 +142,7 @@ jobs:
         working-directory: app
         env:
           STORE: ${{ inputs.store }}
+          HMS_JSON: ${{ secrets.HMS_AGCONNECT_JSON }}   # AppGallery seulement : agconnect-services.json (Huawei Push Kit)
           BUBBLEWRAP_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           BUBBLEWRAP_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
@@ -180,6 +181,15 @@ jobs:
               t = t.replace('return uri;', 'return io.github.webnour2026.salat.MosqueTile.decorate(this, uri);')
               open(la, 'w').write(t)
           PY
+          # ---- AppGallery : Huawei Push Kit (annonce du croissant appli fermée, sans Google) ----
+          if [ "$STORE" = "appgallery" ]; then
+            if [ -n "$HMS_JSON" ]; then
+              cp ../repo/android/hms/*.java $MOD/java/io/github/webnour2026/salat/
+              python3 ../repo/android/patch_hms.py .
+            else
+              echo "::warning title=Huawei Push Kit::secret HMS_AGCONNECT_JSON absent : APK sans Push Kit (relevé local du calendrier seulement)"
+            fi
+          fi
           # Adhans intégrés à l'APK : version complète + version courte (40 s), mono 96 kbit/s
           for f in ../repo/audio/adhan/*.mp3; do
             [ -e "$f" ] || continue

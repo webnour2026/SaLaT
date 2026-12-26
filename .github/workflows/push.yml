@@ -3,7 +3,8 @@
 # ou à la main : onglet Actions → « Notifications (serveur) » → Run workflow.
 # À créer une fois dans GitHub → Settings → Secrets and variables → Actions :
 #   Secrets   : CLOUDFLARE_API_TOKEN, CLOUDFLARE_ACCOUNT_ID, FCM_SERVICE_ACCOUNT (fichier JSON du compte de service Firebase)
-#               facultatifs : ANNONCE_KEY (code de la page /annonce), GH_DISPATCH_TOKEN (jeton GitHub, droit Actions sur SaLaT)
+#               facultatifs : ANNONCE_KEY (code de la page /annonce), GH_DISPATCH_TOKEN (jeton GitHub, droit Actions sur SaLaT),
+#                             HMS_APP_ID et HMS_APP_SECRET (Huawei Push Kit, appli AppGallery)
 #   Variables : FIREBASE_WEB_CONFIG (objet firebaseConfig de l'appli Web), FIREBASE_VAPID_KEY (certificat Web Push, clé publique)
 name: Notifications (serveur)
 on:
@@ -26,6 +27,8 @@ jobs:
       FCM_SA: ${{ secrets.FCM_SERVICE_ACCOUNT }}
       ANNONCE_KEY: ${{ secrets.ANNONCE_KEY }}               # facultatif : code de la page privée /annonce
       GH_DISPATCH_TOKEN: ${{ secrets.GH_DISPATCH_TOKEN }}   # facultatif : jeton GitHub (Actions : lecture/écriture, dépôt SaLaT seul)
+      HMS_APP_ID: ${{ secrets.HMS_APP_ID }}                 # facultatif : Huawei Push Kit (appli AppGallery)
+      HMS_APP_SECRET: ${{ secrets.HMS_APP_SECRET }}
       FB_WEB: ${{ vars.FIREBASE_WEB_CONFIG }}
       FB_VAPID: ${{ vars.FIREBASE_VAPID_KEY }}
       WRANGLER: wrangler@4.140.0
@@ -96,6 +99,12 @@ jobs:
             printf '%s' "$GH_DISPATCH_TOKEN" | npx --yes $WRANGLER secret put GH_DISPATCH_TOKEN > s3.log 2>&1 || err "wrangler secret GH_DISPATCH_TOKEN" s3.log
             echo "::notice title=Annonce manuelle::page activée"
           else echo "::notice title=Annonce manuelle::non activée (secrets ANNONCE_KEY et GH_DISPATCH_TOKEN absents)"; fi
+          # Huawei Push Kit (appli AppGallery) : activé seulement si les deux secrets existent
+          if [ -n "$HMS_APP_ID" ] && [ -n "$HMS_APP_SECRET" ]; then
+            printf '%s' "$HMS_APP_ID" | npx --yes $WRANGLER secret put HMS_APP_ID > s4.log 2>&1 || err "wrangler secret HMS_APP_ID" s4.log
+            printf '%s' "$HMS_APP_SECRET" | npx --yes $WRANGLER secret put HMS_APP_SECRET > s5.log 2>&1 || err "wrangler secret HMS_APP_SECRET" s5.log
+            echo "::notice title=Huawei Push Kit::activé"
+          else echo "::notice title=Huawei Push Kit::non activé (secrets HMS_APP_ID et HMS_APP_SECRET absents)"; fi
       - name: Configuration publique de l'appli (data/push-config.json)
         if: steps.cfg.outputs.ok == 'true'
         env:

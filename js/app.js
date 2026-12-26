@@ -2369,6 +2369,11 @@ const TWA_PKG = 'io.github.webnour2026.salat';
 // Seule l'application Android qui contient le module (version code ≥ 2) s'ouvre avec « native=1 ».
 // L'ancienne version (sans module) ne doit jamais recevoir de demande : sinon Android ouvre le Play Store.
 const isTwa = () => localStorage.getItem('priere.native') === '1';
+// Appli AppGallery (Huawei sans Chrome) : la page tourne dans la WebView de l'appli, qui refuse les liens intent:// ;
+// elle ouvre en revanche le lien salati://… directement dans le module (même activité, même filtre).
+const inAppWebView = () => /; wv\)/.test(navigator.userAgent);
+const nativeLink = (host, q, back) => inAppWebView() ? `salati://${host}?${q}`
+  : `intent://${host}?${q}#Intent;scheme=salati;package=${TWA_PKG};${back ? `S.browser_fallback_url=${back};` : ''}end`;
 const nativeActive = () => isTwa() && !!localStorage.getItem('priere.nativeAt');
 const nativeRem = () => nativeActive() && localStorage.getItem('priere.nativeRem') === '1';   // le module envoie lui-même les rappels
 function detectTwa(url = location.href) {
@@ -2426,6 +2431,7 @@ async function nativePayload() {
     ad: Object.fromEntries(PRAYERS.map(k => [k, a.enabled ? nativeSound(adhanFor(k)) : 'none'])),
     names: { ...Object.fromEntries(PRAYERS.map(k => [k, t(k)])), Jumuah: t('Jumuah') },   // Jumuah : nom du Dhuhr le vendredi
     lang: getLang(),   // module ≥ 20 : langue de l'écran « Pour ne jamais manquer l'Adhan »
+    hp: habousActive() && S().monthReminder !== false && S().hilalPush !== false,   // AppGallery : annonce du croissant par Huawei Push Kit
     txt: { itsTime: t('itsTime'), before: t('beforeMsg'), stop: t('stop'), ok: t('nativeOk'), city: loc.name || '',
            chAdhan: t('chAdhan'), chBefore: t('chBefore'), chSilent: t('chSilent'), chOngoing: t('chOngoing'), chReminder: t('chReminder'),
            chMosque: t('chMosque'), mqOn: t('mqBadgeOn'), mqUntil: t('mqUntil'), mqStopNow: t('mqStopNow'), mqIqama: t('mqIqama'), mqIqamaBody: t('mqIqamaBody'),
@@ -2446,7 +2452,7 @@ async function syncNative({ ask = false, quiet = false, test = false, mq = false
   const q = `d=${encodeURIComponent(JSON.stringify(payload))}${ask ? '&ask=1' : ''}${quiet ? '&quiet=1' : ''}${test ? '&test=1' : ''}${mq && nativeMqCapable() ? '&mq=1' : ''}`;
   // si le module est absent, Android revient ici (native=0) au lieu d'ouvrir le Play Store
   const back = encodeURIComponent(`${location.origin}${location.pathname}?native=0#settings`);
-  location.href = `intent://sync?${q}#Intent;scheme=salati;package=${TWA_PKG};S.browser_fallback_url=${back};end`;
+  location.href = nativeLink('sync', q, back);
   renderNative();
 }
 // Android n'accepte l'ouverture du module que lors d'un geste de l'utilisateur :
@@ -3051,7 +3057,7 @@ function bind() {
   on('#adhanSilent', 'click', () => { stopAdhan(); hideAdhanAlert(); renderSilent(); $('#silentDialog').showModal(); });
   on('#updBtn', 'click', openPlay);
   on('#andBtn', 'click', openPlay);
-  on('#batteryBtn', 'click', () => { location.href = `intent://battery?l=${getLang()}#Intent;scheme=salati;package=${TWA_PKG};end`; });
+  on('#batteryBtn', 'click', () => { location.href = nativeLink('battery', `l=${getLang()}`); });
   on('#iosBtn', 'click', () => $('#iosDialog').showModal());
   on('#iosOk', 'click', () => $('#iosDialog').close());
   on('#andClose', 'click', () => { try { localStorage.setItem(AND_KEY, `${PLAY_PUBLIC}:${Date.now() + 30 * 864e5}`); } catch {} renderAndroidHint(); });
