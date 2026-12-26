@@ -614,7 +614,7 @@ function mqMode(tNow = now()) {
 }
 const nativeMqCapable = () => isTwa() && localStorage.getItem('priere.nativeMq') === '1';
 // Version du module Android installé (paramètre « native » de l'adresse de démarrage de l'appli Play Store)
-const NATIVE_LATEST = 22;                                    // 4 = module 2.14 : rappels du croissant autonomes ; 5 = 2.15 : Adhans de Doha intégrés ; 8 = 2.18 : widget d'écran d'accueil ; 9 = 2.19 : widget redessiné ; 10 = 2.19.1 : nom de la prière en Reem Kufi ; 11 = 2.20 : 10 méthodes de calcul ajoutées ; 12 = 2.23 : avis de changement de fuseau ; 13 = 2.23.1 : calendrier relu chaque minute les soirs d'annonce ; 14 = 2.24 : Chaabane parmi les mois surveillés ; 15 = 2.25 : « non vu » pour tous les mois, avec le jour du 1er ; 16 = 2.26 : hors Maroc, « le mois a-t-il commencé aujourd'hui ? » avec boutons ; 17 = 2.27 : prévision de visibilité du croissant, appli fermée ; 18 = 2.28 : Asr du ministère (Soleil apparent) ; 19 = 2.29 : Maghrib en altitude ; 20 = 2.30 : Adhan en réveil sur Xiaomi/Oppo/Vivo/Huawei… et écran « ne jamais manquer l'Adhan » ; 21 = 2.31 : Adhan joué en entier (lecteur, flux alarme), option mode silencieux ; 22 = 2.34 : avis Google Play dans l'appli
+const NATIVE_LATEST = 23;                                    // 4 = module 2.14 : rappels du croissant autonomes ; 5 = 2.15 : Adhans de Doha intégrés ; 8 = 2.18 : widget d'écran d'accueil ; 9 = 2.19 : widget redessiné ; 10 = 2.19.1 : nom de la prière en Reem Kufi ; 11 = 2.20 : 10 méthodes de calcul ajoutées ; 12 = 2.23 : avis de changement de fuseau ; 13 = 2.23.1 : calendrier relu chaque minute les soirs d'annonce ; 14 = 2.24 : Chaabane parmi les mois surveillés ; 15 = 2.25 : « non vu » pour tous les mois, avec le jour du 1er ; 16 = 2.26 : hors Maroc, « le mois a-t-il commencé aujourd'hui ? » avec boutons ; 17 = 2.27 : prévision de visibilité du croissant, appli fermée ; 18 = 2.28 : Asr du ministère (Soleil apparent) ; 19 = 2.29 : Maghrib en altitude ; 20 = 2.30 : Adhan en réveil sur Xiaomi/Oppo/Vivo/Huawei… et écran « ne jamais manquer l'Adhan » ; 21 = 2.31 : Adhan joué en entier (lecteur, flux alarme), option mode silencieux ; 22 = 2.34 : avis Google Play dans l'appli ; 23 = 2.36 : Adhan coupé par un bouton de volume ou en retournant le téléphone
 const STORE_URL = 'https://play.google.com/store/apps/details?id=io.github.webnour2026.salat';
 const nativeLevel = () => Number(localStorage.getItem('priere.nativeLvl') || 0);
 const UPD_KEY = 'priere.updDismiss';
@@ -2421,7 +2421,7 @@ async function nativePayload() {
     // module ≥ 17, Maroc : prévision de visibilité pour les soirs d'observation des 12 prochains mois (« {v} » des textes d'observation)
     ...(nativeLevel() >= 17 && habousActive() ? { cv: predictionMap(), pv: Object.fromEntries(Object.entries(PRED_KEYS).map(([g, k]) => [g, '\n' + t(k)])) } : {}),
     wd: t('wdOn'),   // module ≥ 15 : « {w} » du « non vu » → jour de la semaine du 1er du mois (dimanche d'abord)
-    adj: S().adjust, en: !!a.enabled, na: !!a.notifyAt, nb: a.notifyBefore || 0, vib: !!a.vibrate, al: !!a.always, vol: Number(a.volume ?? 0.8), su, on: !!S().ongoing, gr: GRACE_MIN,
+    adj: S().adjust, en: !!a.enabled, na: !!a.notifyAt, nb: a.notifyBefore || 0, vib: !!a.vibrate, al: !!a.always, sv: a.stopVol !== false, sf: a.stopFlip !== false, vol: Number(a.volume ?? 0.8), su, on: !!S().ongoing, gr: GRACE_MIN,
     hj: Array.from({ length: 31 }, (_, i) => fmtDates(Date.parse(`${addDays(today, i)}T12:00:00Z`)).hijri),
     ad: Object.fromEntries(PRAYERS.map(k => [k, a.enabled ? nativeSound(adhanFor(k)) : 'none'])),
     names: { ...Object.fromEntries(PRAYERS.map(k => [k, t(k)])), Jumuah: t('Jumuah') },   // Jumuah : nom du Dhuhr le vendredi
@@ -2484,6 +2484,7 @@ function renderNative() {
   $('#nativeSync').textContent = at ? t('nativeBtnUpdate') : t('nativeBtnOn');
   $('#batteryBtn').hidden = !(nativeActive() && nativeLevel() >= 20);
   $('#adhanSilentRow').hidden = !(isTwa() && nativeLevel() >= 21);   // module ≥ 21 : Adhan joué par le lecteur (flux alarme)
+  $('#adhanStopVolRow').hidden = $('#adhanStopFlipRow').hidden = !(isTwa() && nativeLevel() >= 23);   // module ≥ 23 : gestes qui coupent l'Adhan
 }
 
 // ================= Qibla =================
@@ -2789,6 +2790,8 @@ function renderSettings() {
   $('#sVibrate').checked = a.vibrate;
   $('#sAdhanShort').checked = !!a.short;
   $('#sAdhanSilent').checked = !!a.always;
+  $('#sAdhanStopVol').checked = a.stopVol !== false;
+  $('#sAdhanStopFlip').checked = a.stopFlip !== false;
   renderNative();
   $('#sWhiteDays').checked = s.whiteDays;
   $('#sMonthReminder').checked = s.monthReminder !== false;
@@ -2944,6 +2947,8 @@ function bindSettings() {
   on('#sWhiteDays', 'change', async e => { S().whiteDays = e.target.checked; save(); if (e.target.checked) await ensureNotifPermission(); });
   on('#sVibrate', 'change', e => { S().adhan.vibrate = e.target.checked; save(); if (e.target.checked) vibrate(80); });
   on('#sAdhanSilent', 'change', e => { S().adhan.always = e.target.checked; save(); });
+  on('#sAdhanStopVol', 'change', e => { S().adhan.stopVol = e.target.checked; save(); });
+  on('#sAdhanStopFlip', 'change', e => { S().adhan.stopFlip = e.target.checked; save(); });
   on('#sAdhanShort', 'change', e => { S().adhan.short = e.target.checked; save(); });
   on('#nativeSync', 'click', () => syncNative({ ask: true }));
   on('#notifYes', 'click', () => { localStorage.setItem('priere.notifAsked', '1'); $('#notifDialog').close(); syncNative({ ask: true }); });
@@ -3132,7 +3137,7 @@ function sanitizeAdhans() {
   if (changed) save();
 }
 
-export const APP_VERSION = '2.35.6';
+export const APP_VERSION = '2.36.0';
 
 // Garde-fou largeur : aucune vue ne doit rester décalée sur le côté (Chrome peut faire défiler
 // horizontalement un conteneur même quand le débordement est masqué).
