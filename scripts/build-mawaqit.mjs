@@ -106,6 +106,7 @@ const footer = (prefix) => `<footer>
 fs.rmSync(OUT, { recursive: true, force: true });
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of fs.readdirSync('scripts/mawaqit-assets')) fs.copyFileSync(`scripts/mawaqit-assets/${f}`, `${OUT}/${f}`);   // page.js, mawaqit.css
+fs.mkdirSync(`${OUT}/.well-known`); fs.copyFileSync('.well-known/assetlinks.json', `${OUT}/.well-known/assetlinks.json`);   // appli Android : ce site s'ouvre dans l'appli sans barre d'adresse
 fs.mkdirSync(`${OUT}/icons`); for (const f of ['icon-192.png', 'icon-512.png']) fs.copyFileSync(`icons/${f}`, `${OUT}/icons/${f}`);
 
 for (const c of cities) {

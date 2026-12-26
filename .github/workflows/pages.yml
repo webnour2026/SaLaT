@@ -39,3 +39,5 @@ jobs:
           echo "::notice title=Pages des villes::$url (casablanca $code)"
           h=$(curl -sI --max-time 20 "$url/sitemap.xml" | tr -d '\r' | grep -iE '^(HTTP|content-type|location)' | tr '\n' ' ')
           echo "::notice title=Sitemap::$h"
+          al=$(curl -s --max-time 20 "$url/.well-known/assetlinks.json" | jq -r '.[0].target.package_name // empty' 2>/dev/null)
+          if [ "$al" = "io.github.webnour2026.salat" ]; then echo "::notice title=assetlinks::ok (appli Android)"; else echo "::warning title=assetlinks::/.well-known/assetlinks.json absent ou illisible : les pages s'ouvriront avec une barre d'adresse dans l'appli"; fi

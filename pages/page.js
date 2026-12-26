@@ -1,6 +1,9 @@
 // Pages des villes : horaire du jour, prochaine prière et compte à rebours ; recherche dans la liste des villes.
 // Heure légale du Maroc = GMT : les heures du tableau sont en UTC.
 (function () {
+  // ouverte depuis l'appli (lien « كل المدن » avec ?app=1) : pas de bouton pour télécharger l'appli
+  try { if (/[?&]app=1\b/.test(location.search)) sessionStorage.setItem('salatiApp', '1');
+        if (sessionStorage.getItem('salatiApp') === '1') document.documentElement.classList.add('in-app'); } catch (e) {}
   var q = document.getElementById('q');
   if (q) q.addEventListener('input', function () {
     var v = q.value.trim().toLowerCase();

@@ -39,3 +39,6 @@ footer { max-width: 760px; margin: 20px auto 0; padding: 16px; color: var(--mute
 footer [dir=ltr] { text-align: left; }
 @media (max-width: 420px) { th, td { padding: 6px 3px; font-size: .86rem; } h1 { font-size: 1.45rem; } }
 @media (max-width: 480px) { thead small { display: none; } th, td { padding: 6px 4px; } tbody th { font-weight: 400; } }
+
+/* ouverte depuis l'appli : pas d'invitation à la télécharger */
+.in-app .cta,.in-app .soon{display:none}

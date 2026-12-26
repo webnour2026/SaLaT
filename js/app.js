@@ -2479,7 +2479,12 @@ function nativeNeedsSync() {
 function renderNative() {
   const g = $('#nativeGroup'); if (!g) return;
   g.hidden = !isTwa();
-  const ac = document.getElementById('allCitiesLink'); if (ac) ac.hidden = isTwa();   // appli Android : la page web des villes s'ouvrirait avec une barre d'adresse
+  const ac = document.getElementById('allCitiesLink');
+  if (ac) {   // appli Android : avant le module 23, la page des villes s'ouvrait avec une barre d'adresse
+    ac.hidden = isTwa() && nativeLevel() < 23;
+    const a = ac.querySelector('a');
+    if (a && isTwa()) { a.href = 'https://miqatsalati.webnour.workers.dev/?app=1'; a.removeAttribute('target'); }
+  }
   const lim = $('#limitsBox'); if (lim) lim.hidden = nativeActive();
   if (!isTwa()) return;
   const at = +localStorage.getItem('priere.nativeAt') || 0;
